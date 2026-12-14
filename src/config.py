@@ -13,7 +13,6 @@ class SimulationConfig:
     star_b_id: str | None = "SA94_07"
     separation_arcsec: float = 0.10
     position_angle_deg: float = 0.0
-    flux_normalization: str = "reference_v"
 
     # Optical system
     telescope_diameter: float = 1.54

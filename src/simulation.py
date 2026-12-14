@@ -74,11 +74,7 @@ def prepare_stellar_sources(
             config.star_b_id
         )
 
-    power_a, power_b = get_source_powers(
-        star_a,
-        star_b,
-        normalization=config.flux_normalization
-    )
+    power_a, power_b = get_source_powers(star_a, star_b)
 
     return wavelengths, power_a, power_b
 
@@ -428,10 +424,6 @@ def run_simulation(
 
     print("Spectral bands:", len(wavelengths))
 
-    print(
-        "Flux normalization:",
-        config.flux_normalization
-    )
 
     # Build optical system
 

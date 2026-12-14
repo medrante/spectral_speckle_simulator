@@ -342,7 +342,7 @@ def test_turbulence_metadata(
 
     assert ("R0" in header) == expected_turbulence
 
-    assert header["FLUXNORM"] == config.flux_normalization
+    assert header["FLUXNORM"] == "reference_v"
 
     assert header["RANDSEED"] == config.random_seed
 

@@ -215,7 +215,7 @@ def generate_metadata(systems, catalog):
 
             "seeing_arcsec": config.seeing_arcsec,
             "random_seed": config.random_seed,
-            "flux_normalization": config.flux_normalization
+            "flux_normalization": "reference_v"
         })
 
     return pd.DataFrame(records)

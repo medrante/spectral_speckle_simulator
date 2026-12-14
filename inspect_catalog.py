@@ -20,7 +20,6 @@ def main():
 
         power_a, _ = get_source_powers(
             star_a=star,
-            normalization="reference_v",
         )
 
         ax.plot(

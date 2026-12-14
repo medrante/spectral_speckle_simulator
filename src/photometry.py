@@ -90,69 +90,13 @@ def relative_flux(magnitudes_a, magnitudes_b):
 
     return magnitude_to_flux(delta_m)
 
-def get_source_powers(
-    star_a,
-    star_b=None,
-    normalization="reference_v",
-):
-    """
-    Calculate eight-channel relative source powers.
-
-    different modes so that we can compare results later
-
-    normalization:
-        "reference_v":
-            Normalize both stars to Star A's V band.
-
-        "per_band":
-            Normalize Star A to 1 in every band.
-
-        "none":
-            Retain unnormalized magnitude-derived
-            relative photometric values.
-    """
-
-    magnitudes_a = reconstruct_magnitudes(star_a)
+def get_source_powers(star_a, star_b=None):
+    """Calculate source powers relative to Star A's V magnitude."""
+    reference = float(star_a["V"])
+    power_a = magnitude_to_flux(reconstruct_magnitudes(star_a) - reference)
+    power_b = np.zeros_like(power_a)
 
     if star_b is not None:
-        magnitudes_b = reconstruct_magnitudes(star_b)
-
-    if normalization == "reference_v":
-
-        reference_mag = float(star_a["V"])
-
-        power_a = magnitude_to_flux(
-            magnitudes_a - reference_mag
-        )
-
-        if star_b is not None:
-            power_b = magnitude_to_flux(
-                magnitudes_b - reference_mag
-            )
-
-    elif normalization == "per_band":
-
-        power_a = np.ones_like(magnitudes_a)
-
-        if star_b is not None:
-            power_b = relative_flux(
-                magnitudes_a,
-                magnitudes_b,
-            )
-
-    elif normalization == "none":
-
-        power_a = magnitude_to_flux(magnitudes_a)
-
-        if star_b is not None:
-            power_b = magnitude_to_flux(magnitudes_b)
-
-    else:
-        raise ValueError(
-            f"Unknown normalization: {normalization}"
-        )
-
-    if star_b is None:
-        power_b = np.zeros_like(power_a)
+        power_b = magnitude_to_flux(reconstruct_magnitudes(star_b) - reference)
 
     return power_a, power_b

@@ -14,7 +14,6 @@ def main():
         separation_arcsec=0.10,
         position_angle_deg=45.0,
 
-        flux_normalization="reference_v",
 
         # Atmospheric configuration
         enable_turbulence=True,

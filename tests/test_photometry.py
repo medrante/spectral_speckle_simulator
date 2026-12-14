@@ -59,22 +59,14 @@ def test_binary_contrast_preserved():
     star_a = get_star(catalog, "SA94_06")
     star_b = get_star(catalog, "SA94_07")
 
-    a_old, b_old = get_source_powers(
-        star_a,
-        star_b,
-        normalization="per_band",
+    power_a, power_b = get_source_powers(star_a, star_b)
+    expected = relative_flux(
+        reconstruct_magnitudes(star_a),
+        reconstruct_magnitudes(star_b),
     )
 
-    a_new, b_new = get_source_powers(
-        star_a,
-        star_b,
-        normalization="reference_v",
-    )
-
-    assert np.allclose(
-        b_old / a_old,
-        b_new / a_new,
-    )
+    np.testing.assert_allclose(power_b / power_a, expected)
+    assert power_a[3] == pytest.approx(1.0)
 
 def test_all_stellar_powers():
 

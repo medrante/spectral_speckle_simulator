@@ -494,7 +494,7 @@ def plot_stellar_spectra(
 
     ax.set_title(
         "Stellar Spectral Powers\n"
-        f"Normalization: {config.flux_normalization}"
+        "Normalization: reference_v"
     )
 
     ax.grid(alpha=0.25)

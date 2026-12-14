@@ -54,7 +54,7 @@ def create_header(
     header["PRODTYPE"] = product_type
     header["BUNIT"] = ("relative", "Relative pixel power")
 
-    header["FLUXNORM"] = config.flux_normalization
+    header["FLUXNORM"] = "reference_v"
 
     # Telescope and detector configuration.
 
@@ -244,7 +244,7 @@ def create_header(
     )
 
     header["HISTORY"] = (
-        f"Flux normalization: {config.flux_normalization}"
+        "Flux normalization: reference_v"
     )
 
     header["HISTORY"] = (

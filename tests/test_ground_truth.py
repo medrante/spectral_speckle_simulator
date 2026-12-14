@@ -55,7 +55,6 @@ def binary_powers():
     return get_source_powers(
         star_a,
         star_b,
-        normalization="reference_v"
     )
 
 

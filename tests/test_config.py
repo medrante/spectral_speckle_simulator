@@ -17,7 +17,7 @@ def test_field_of_view():
 
     assert np.isclose(
         config.field_of_view_arcsec,
-        5.12
+        1.536
     )
 
 
@@ -42,3 +42,41 @@ def test_nyquist_sampling():
     )
 
     assert config.pixel_scale_rad <= nyquist_limit
+
+def test_diffraction_scale():
+
+    config = SimulationConfig()
+
+    assert np.isclose(
+        config.diffraction_scale_arcsec,
+        0.07407,
+        rtol=1e-3
+    )
+
+
+def test_separation_lod():
+
+    config = SimulationConfig()
+
+    assert np.isclose(
+        config.separation_lod,
+        1.35,
+        rtol=1e-3
+    )
+
+
+def test_separation_bounds():
+
+    config = SimulationConfig()
+
+    assert np.isclose(
+        config.min_separation_arcsec,
+        0.01852,
+        rtol=1e-3
+    )
+
+    assert np.isclose(
+        config.max_separation_arcsec,
+        0.29628,
+        rtol=1e-3
+    )

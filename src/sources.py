@@ -4,7 +4,12 @@ import hcipy as hp
 from src.config import SimulationConfig
 
 def get_star_positions(config: SimulationConfig):
-    """Return the angular positions of both stars in radians."""
+    """Return stellar angular positions in radians."""
+
+    position_a = (0.0, 0.0)
+
+    if config.star_b_id is None:
+        return position_a, None
 
     separation = config.separation_rad
     angle = np.deg2rad(config.position_angle_deg)
@@ -12,7 +17,6 @@ def get_star_positions(config: SimulationConfig):
     theta_x = separation * np.cos(angle)
     theta_y = separation * np.sin(angle)
 
-    position_a = (0.0, 0.0)
     position_b = (theta_x, theta_y)
 
     return position_a, position_b
@@ -26,6 +30,12 @@ def create_stellar_wavefront(
     position=(0.0, 0.0)
 ):
     """Generate a tilted stellar wavefront at one wavelength."""
+
+    if not np.isfinite(power) or power <= 0:
+        raise ValueError("Source power must be positive and finite.")
+
+    if not np.isfinite(wavelength) or wavelength <= 0:
+        raise ValueError("Wavelength must be positive and finite.")
 
     theta_x, theta_y = position
 
@@ -51,17 +61,15 @@ def create_stellar_wavefront(
     return wavefront
 
 
-def create_binary_wavefronts(
+def create_system_wavefronts(
     config: SimulationConfig,
     pupil_grid,
     aperture,
     wavelength,
     power_a,
-    power_b
+    power_b=0.0
 ):
-    """Generate separate wavefronts for both stellar sources.
-    The two stars are two separate sources and will be kept separate 
-    until propagated through the same telescope"""
+    """Generate independent wavefronts for a stellar system."""
 
     position_a, position_b = get_star_positions(config)
 
@@ -73,12 +81,23 @@ def create_binary_wavefronts(
         position_a
     )
 
-    wavefront_b = create_stellar_wavefront(
-        pupil_grid,
-        aperture,
-        wavelength,
-        power_b,
-        position_b
-    )
+    wavefront_b = None
+
+    if config.star_b_id is not None:
+
+        wavefront_b = create_stellar_wavefront(
+            pupil_grid,
+            aperture,
+            wavelength,
+            power_b,
+            position_b
+        )
+
+    elif power_b != 0:
+        raise ValueError(
+            "Single-star systems cannot have secondary power."
+        )
 
     return wavefront_a, wavefront_b
+
+create_binary_wavefronts = create_system_wavefronts

@@ -6,7 +6,7 @@ from src.sources import create_stellar_wavefront
 from src.propagation import (
     create_propagator,
     propagate_wavefront,
-    form_binary_image,
+    form_system_image,
     generate_multispectral_cube
 )
 
@@ -100,7 +100,7 @@ def test_incoherent_addition():
         wf_a, prop
     ).intensity.shaped
 
-    combined = form_binary_image(wf_a, wf_b, prop)
+    combined = form_system_image(wf_a, wf_b, prop)
 
     np.testing.assert_allclose(
         combined,
@@ -146,6 +146,68 @@ def test_multispectral_cube():
         wavelengths,
         np.ones(3),
         np.array([0.1, 0.9, 2.7])
+    )
+
+    assert cube.shape == (
+        3,
+        config.image_pixels,
+        config.image_pixels
+    )
+
+    assert np.all(np.isfinite(cube))
+    assert np.all(cube >= 0)
+
+def test_single_star_image():
+
+    _, pupil, aperture, _, prop = setup_system()
+
+    wf_a = create_stellar_wavefront(
+        pupil,
+        aperture,
+        553e-9,
+        1.0
+    )
+
+    expected = propagate_wavefront(
+        wf_a, prop
+    ).intensity.shaped
+
+    result = form_system_image(
+        wf_a,
+        None,
+        prop
+    )
+
+    np.testing.assert_allclose(
+        result,
+        expected,
+        rtol=1e-6
+    )
+
+def test_single_star_multispectral_cube():
+
+    config, pupil, aperture, focal, _ = setup_system()
+
+    config.star_b_id = None
+    config.separation_arcsec = 0.0
+
+    wavelengths = np.array([
+        335e-9,
+        553e-9,
+        1042e-9
+    ])
+
+    power_a = np.array([1.4, 1.0, 0.8])
+    power_b = np.zeros(3)
+
+    cube = generate_multispectral_cube(
+        config,
+        pupil,
+        aperture,
+        focal,
+        wavelengths,
+        power_a,
+        power_b
     )
 
     assert cube.shape == (

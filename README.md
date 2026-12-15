@@ -1,17 +1,12 @@
-# ECAS multispectral speckle simulator — Day 1
+# Multispectral speckle simulator — refactoring preview
 
-Python 3.10+ recommended. From the project root:
+Python 3.10+ recommended. Install `python -m pip install -r requirements.txt`, then run `python -m pytest -q`, `python main.py` or `python generate_dataset.py` from this directory.
 
-```sh
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pytest
-python main.py
-```
+The default dataset has ten single and ten binary systems. Each has eight monochromatic bands, five instantaneous atmospheric snapshots at 50 ms cadence, a ground-truth cube and a diffraction-limited cube. Speckle arrays are (time, band, y, x). Optical grids and propagator are shared across systems. The photometric normalization is relative to the primary V magnitude; these are not calibrated photon counts.
 
-On Windows activate with `.venv\Scripts\activate` instead.
+## Verification status
+Four dependency-independent tests passed and one integration test module was skipped because HCIPy is unavailable. Syntax compilation passed. HCIPy atmospheric RNG compatibility, actual propagation, spatial FITS coordinates, FITS round trips and performance remain unverified. The atmosphere constructor deliberately fails if the installed HCIPy version does not expose a supported RNG or seed argument. No runtime benchmark is claimed.
 
-Input CSVs are transcribed from Tables I and V of Tedesco, Tholen and Zellner's asteroid survey (first five SA 94 stars). The original uncertainties and observational metadata are omitted. The uppercase V magnitude is assumed to approximate ECAS v; verify against the paper for calibrated work. Each filter is represented by its peak wavelength; bandwidth and transmission are retained but not applied. Relative flux is normalized separately per band, so cross-band absolute flux and photon counts are not modeled. The two stars are an artificial pair, not a claimed binary. Default 1 m aperture, 0.12 arcsec separation, and 0.012 arcsec pixel scale are illustrative and editable in src/config.py. No atmosphere, noise, or detector response yet. Images share an angular grid; independent source intensities are added. The FITS primary array is (band,y,x), with exact wavelengths in the BANDS extension rather than a falsely linear wavelength axis. PNG panels are independently display-scaled.
+This preview reconstructs the active pipeline from the chat drafts. It does not contain the original legacy long-exposure implementation, visualization module, inspection scripts or full original regression suite; those remain in the original repository. Do not replace the original repository wholesale. The included tests are a smaller new smoke-test suite. No GitHub changes were made while assembling this archive.
 
-Outputs: derived magnitudes, relative flux CSV, FITS cube and PNG preview. `src/atmosphere.py` is a future extension point, not a turbulence implementation.
+Dataset output refuses nonempty directories. An interrupted run may leave incomplete products alongside the planned metadata manifest. Repeated stellar identities are permitted when sampling beyond the catalog capacity; group related observations appropriately when splitting data for ML.

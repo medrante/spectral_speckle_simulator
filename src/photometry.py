@@ -1,158 +1,31 @@
-"""ECAS photometry; V is used as a proxy for ECAS v."""
+"""Relative ECAS photometry; V is a proxy for ECAS v."""
+from pathlib import Path
 import numpy as np
 import pandas as pd
-
-BANDS = ['s', 'u', 'b', 'v', 'w', 'x', 'p', 'z']
-
-def load_bands(path="data/photometric_bands.csv"):
-    bands = pd.read_csv(path)
-    bands = bands.set_index("band").loc[list(BANDS)]
-
-    wavelengths = bands["lambda_eff_um"].to_numpy() * 1e-6
-
-    return wavelengths
-
-def load_catalog(path="data/stellar_catalog.csv"):
-
-    catalog = pd.read_csv(path)
-
-    magnitude_columns = [
-        "V",
-        "s_v", "u_v", "b_v",
-        "v_w", "v_x", "v_p", "v_z",
-    ]
-
-    required_columns = [
-        "star_id",
-        "spectral_type",
-        *magnitude_columns,
-    ]
-
-    missing_columns = (
-        set(required_columns) - set(catalog.columns)
-    )
-
-    if missing_columns:
-        raise ValueError(
-            f"Missing columns: {missing_columns}"
-        )
-
-    if catalog["star_id"].isna().any():
-        raise ValueError("Missing star IDs.")
-
-    if catalog["star_id"].duplicated().any():
-        raise ValueError("Duplicate star IDs found.")
-
-    for column in magnitude_columns:
-        catalog[column] = pd.to_numeric(
-            catalog[column],
-            errors="raise",
-        )
-
-    if not np.isfinite(
-        catalog[magnitude_columns].to_numpy()
-    ).all():
-        raise ValueError(
-            "Catalog contains invalid photometry."
-        )
-
-    return catalog
-
-def get_star(catalog, star_id):
-    matches = catalog.loc[catalog["star_id"] == star_id]
-
-    if len(matches) != 1:
-        raise ValueError(f"Expected one star matching {star_id}")
-
-    return matches.iloc[0]
-
+DATA = Path(__file__).resolve().parents[1]/'data'
+BANDS = list('subvwxpz')
+def load_bands(path=DATA/'photometric_bands.csv'):
+    return pd.read_csv(path).set_index('band').loc[BANDS,'lambda_eff_um'].to_numpy()*1e-6
+def load_catalog(path=DATA/'stellar_catalog.csv'):
+    c=pd.read_csv(path)
+    cols=['V','s_v','u_v','b_v','v_w','v_x','v_p','v_z']
+    c[cols]=c[cols].apply(pd.to_numeric,errors='raise')
+    if c.star_id.isna().any() or c.star_id.duplicated().any() or not np.isfinite(c[cols]).all().all():
+        raise ValueError('Invalid catalog')
+    return c
+def get_star(catalog,star_id):
+    rows=catalog.loc[catalog.star_id==star_id]
+    if len(rows)!=1: raise ValueError(f'Unknown star {star_id}')
+    return rows.iloc[0]
 def reconstruct_magnitudes(star):
-    v = float(star["V"])
-
-    magnitudes = np.array([
-        v + star["s_v"],
-        v + star["u_v"],
-        v + star["b_v"],
-        v,
-        v - star["v_w"],
-        v - star["v_x"],
-        v - star["v_p"],
-        v - star["v_z"]
-    ], dtype=float)
-
-    return magnitudes
-
+    v=float(star.V)
+    return v+np.array([star.s_v,star.u_v,star.b_v,0,-star.v_w,-star.v_x,-star.v_p,-star.v_z])
 def magnitude_to_flux(magnitude):
-    return 10.0 ** (-0.4 * np.asarray(magnitude))
-
-def relative_flux(magnitudes_a, magnitudes_b):
-    delta_m = magnitudes_b - magnitudes_a
-
-    return magnitude_to_flux(delta_m)
-
-def get_source_powers(
-    star_a,
-    star_b=None,
-    normalization="reference_v",
-):
-    """
-    Calculate eight-channel relative source powers.
-
-    different modes so that we can compare results later
-
-    normalization:
-        "reference_v":
-            Normalize both stars to Star A's V band.
-
-        "per_band":
-            Normalize Star A to 1 in every band.
-
-        "none":
-            Retain unnormalized magnitude-derived
-            relative photometric values.
-    """
-
-    magnitudes_a = reconstruct_magnitudes(star_a)
-
-    if star_b is not None:
-        magnitudes_b = reconstruct_magnitudes(star_b)
-
-    if normalization == "reference_v":
-
-        reference_mag = float(star_a["V"])
-
-        power_a = magnitude_to_flux(
-            magnitudes_a - reference_mag
-        )
-
-        if star_b is not None:
-            power_b = magnitude_to_flux(
-                magnitudes_b - reference_mag
-            )
-
-    elif normalization == "per_band":
-
-        power_a = np.ones_like(magnitudes_a)
-
-        if star_b is not None:
-            power_b = relative_flux(
-                magnitudes_a,
-                magnitudes_b,
-            )
-
-    elif normalization == "none":
-
-        power_a = magnitude_to_flux(magnitudes_a)
-
-        if star_b is not None:
-            power_b = magnitude_to_flux(magnitudes_b)
-
-    else:
-        raise ValueError(
-            f"Unknown normalization: {normalization}"
-        )
-
-    if star_b is None:
-        power_b = np.zeros_like(power_a)
-
-    return power_a, power_b
+    return 10.**(-.4*np.asarray(magnitude))
+def relative_flux(a,b):
+    return magnitude_to_flux(np.asarray(b)-a)
+def get_source_powers(star_a,star_b=None):
+    # Both stars share the primary V-band reference.
+    a=magnitude_to_flux(reconstruct_magnitudes(star_a)-star_a.V)
+    b=np.zeros_like(a) if star_b is None else magnitude_to_flux(reconstruct_magnitudes(star_b)-star_a.V)
+    return a,b

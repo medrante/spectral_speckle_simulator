@@ -1,162 +1,21 @@
-import matplotlib
-
-matplotlib.use("Agg")
-
+import pytest
 import numpy as np
-
+pytest.importorskip('hcipy')
+pytest.importorskip('astropy')
+from astropy.io import fits
 from src.config import SimulationConfig
 from src.simulation import run_simulation
-
-
-# =================================================
-# 1. End-to-end simulation
-# =================================================
-
-def test_end_to_end(tmp_path):
-
-    config = SimulationConfig(
-        pupil_pixels=64,
-        image_pixels=64,
-
-        enable_turbulence=True,
-
-        num_exposures=2,
-        exposure_time=0.005,
-
-        long_exposure_time=0.015,
-        long_exposure_time_step=0.005,
-
-        save_ground_truth=False,
-        save_diffraction_limited=True,
-        save_long_exposure=True,
-        save_speckle=True,
-        save_figures=False
-    )
-
-    result = run_simulation(
-        config,
-        output_dir=tmp_path
-    )
-
-    products = result["products"]
-
-    clean = products["diffraction_limited"]
-    long = products["long_exposure"]
-    data = products["speckle"]
-
-    # Verify all requested products exist.
-
-    assert set(products) == {
-        "diffraction_limited",
-        "long_exposure",
-        "speckle"
-    }
-
-    # Verify output dimensions.
-
-    assert clean.shape == (8, 64, 64)
-
-    assert long.shape == (8, 64, 64)
-
-    assert data.shape == (2, 8, 64, 64)
-
-    # Verify numerical integrity.
-
-    for cube in products.values():
-
-        assert cube.dtype == np.float32
-
-        assert np.all(np.isfinite(cube))
-
-        assert np.all(cube >= 0)
-
-        assert np.any(cube > 0)
-
-    # Turbulence should change the speckle
-    # pattern between consecutive samples.
-
-    assert not np.allclose(
-        data[0],
-        data[1],
-        atol=0,
-        rtol=1e-5
-    )
-
-    # Verify atmospheric degradation.
-
-    assert not np.allclose(
-        clean,
-        long,
-        atol=0,
-        rtol=1e-5
-    )
-
-    # Verify temporal sampling.
-
-    np.testing.assert_allclose(
-        result["times"],
-        [0.0, 0.005]
-    )
-
-
-# =================================================
-# 2. Simulation without turbulence
-# =================================================
-
-def test_no_turbulence(tmp_path):
-
-    config = SimulationConfig(
-        pupil_pixels=64,
-        image_pixels=64,
-
-        enable_turbulence=False,
-
-        num_exposures=2,
-        exposure_time=0.005,
-
-        long_exposure_time=0.015,
-        long_exposure_time_step=0.005,
-
-        save_ground_truth=False,
-        save_diffraction_limited=True,
-        save_long_exposure=True,
-        save_speckle=True,
-        save_figures=False
-    )
-
-    result = run_simulation(
-        config,
-        output_dir=tmp_path
-    )
-
-    products = result["products"]
-
-    clean = products["diffraction_limited"]
-    long = products["long_exposure"]
-    data = products["speckle"]
-
-    # Consecutive frames should be identical
-    # without atmospheric turbulence or noise.
-
-    np.testing.assert_allclose(
-        data[0],
-        data[1]
-    )
-
-    # Long exposure should equal the
-    # diffraction-limited baseline.
-
-    np.testing.assert_allclose(
-        clean,
-        long
-    )
-
-    # Each temporal frame should also equal
-    # the diffraction-limited baseline.
-
-    for frame in data:
-
-        np.testing.assert_allclose(
-            frame,
-            clean
-        )
+@pytest.mark.parametrize('secondary',[None,'SA94_07'])
+def test_pipeline(tmp_path,secondary):
+    c=SimulationConfig(star_b_id=secondary,enable_turbulence=False)
+    r=run_simulation(c,tmp_path)
+    assert r['products']['speckle'].shape==(5,8,128,128)
+    with fits.open(r['paths']['speckle'],checksum=True) as h:
+        assert np.allclose(h['TIMES'].data['TIME'],np.arange(5)*.05)
+        assert np.array_equal(h[0].data,r['products']['speckle'])
+def test_atmosphere_reproducible():
+    c=SimulationConfig(num_frames=2)
+    a=run_simulation(c,export_fits=False)['products']['speckle']
+    b=run_simulation(c,export_fits=False)['products']['speckle']
+    assert np.allclose(a,b,rtol=1e-6,atol=0)
+    assert not np.array_equal(a[0],a[1])

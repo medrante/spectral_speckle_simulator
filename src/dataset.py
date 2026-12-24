@@ -1,221 +1,42 @@
-from dataclasses import dataclass, replace
+"""Reproducible stellar configurations sharing one instrument."""
+from dataclasses import dataclass,replace
 from itertools import combinations
-
 import numpy as np
 import pandas as pd
-
 from src.config import SimulationConfig
-
-# Define a stellar system
-# Determines whether a binary or not
 @dataclass
 class StellarSystem:
-
     system_id: str
     config: SimulationConfig
-
-    @property
-    def label(self):
-        return int(self.config.star_b_id is not None)
-
-    @property
-    def system_type(self):
-        return "binary" if self.label == 1 else "single"
-
-# Function to create a single star system
-def generate_single_systems(
-    catalog,
-    base_config,
-    rng
-):
-    """Generate randomly selected single-star systems."""
-
-    star_ids = catalog["star_id"].to_numpy()
-
-    num_systems = base_config.num_single_systems
-
-    if not 0 <= num_systems <= len(star_ids):
-        raise ValueError(
-            "Invalid number of single-star systems."
-        )
-
-    selected_stars = rng.choice(
-        star_ids,
-        size=num_systems,
-        replace=False
-    )
-
-    systems = []
-
-    for i, star_id in enumerate(selected_stars):
-
-        config = replace(
-            base_config,
-            star_a_id=str(star_id),
-            star_b_id=None,
-            separation_arcsec=0.0,
-            position_angle_deg=0.0,
-            random_seed=int(rng.integers(0, 2**32))
-        )
-
-        system = StellarSystem(
-            system_id=f"single_{i+1:03d}",
-            config=config
-        )
-
-        systems.append(system)
-
+    label=property(lambda s:int(s.config.is_binary))
+    system_type=property(lambda s:'binary' if s.label else 'single')
+def generate_single_systems(catalog,base_config,rng):
+    n=base_config.num_single_systems
+    ids=catalog.star_id.to_numpy()
+    return [StellarSystem(f'single_{i+1:03d}',replace(base_config,star_a_id=str(a),star_b_id=None,separation_arcsec=0.,position_angle_deg=0.)) for i,a in enumerate(rng.choice(ids,n,replace=n>len(ids)))]
+def generate_binary_systems(catalog,base_config,rng):
+    c=base_config; n=c.num_binary_systems
+    if n==0: return []
+    stars=catalog.set_index('star_id'); pairs=list(combinations(stars.index,2))
+    if not 0<c.min_separation_arcsec<=c.max_separation_arcsec: raise ValueError('Invalid separation range')
+    systems=[]
+    for i,k in enumerate(rng.choice(len(pairs),n,replace=n>len(pairs))):
+        a,b=pairs[k]
+        if stars.loc[a,'V']>stars.loc[b,'V']: a,b=b,a
+        systems.append(StellarSystem(f'binary_{i+1:03d}',replace(c,star_a_id=a,star_b_id=b,separation_arcsec=rng.uniform(c.min_separation_arcsec,c.max_separation_arcsec),position_angle_deg=rng.uniform(0,360))))
     return systems
-
-def generate_binary_systems(
-    catalog,
-    base_config,
-    rng
-):
-    """Generate randomized synthetic binary systems."""
-
-    stars = catalog.set_index("star_id")
-
-    pairs = list(
-        combinations(stars.index, 2)
-    )
-
-    num_systems = base_config.num_binary_systems
-
-    if not 0 <= num_systems <= len(pairs):
-        raise ValueError(
-            "Invalid number of binary systems."
-        )
-
-    if not (
-        0 < base_config.min_separation_arcsec
-        <= base_config.max_separation_arcsec
-    ):
-        raise ValueError("Invalid separation range.")
-
-    selected_indices = rng.choice(
-        len(pairs),
-        size=num_systems,
-        replace=False
-    )
-
-    systems = []
-
-    for i, index in enumerate(selected_indices):
-
-        star_a, star_b = pairs[index]
-
-        # Brighter V-band star becomes Star A.
-        if stars.loc[star_a, "V"] > stars.loc[star_b, "V"]:
-            star_a, star_b = star_b, star_a
-
-        separation = rng.uniform(
-            base_config.min_separation_arcsec,
-            base_config.max_separation_arcsec
-        )
-
-        angle = rng.uniform(0.0, 360.0)
-
-        config = replace(
-            base_config,
-            star_a_id=str(star_a),
-            star_b_id=str(star_b),
-            separation_arcsec=float(separation),
-            position_angle_deg=float(angle),
-            random_seed=int(rng.integers(0, 2**32))
-        )
-
-        system = StellarSystem(
-            system_id=f"binary_{i+1:03d}",
-            config=config
-        )
-
-        systems.append(system)
-
-    return systems
-
-def generate_dataset(catalog, base_config):
-    """Generate a reproducible collection of stellar systems."""
-
-    rng = np.random.default_rng(
-        base_config.dataset_seed
-    )
-
-    singles = generate_single_systems(
-        catalog,
-        base_config,
-        rng
-    )
-
-    binaries = generate_binary_systems(
-        catalog,
-        base_config,
-        rng
-    )
-
-    systems = singles + binaries
-
+def generate_dataset(catalog,base_config):
+    rng=np.random.default_rng(base_config.dataset_seed)
+    systems=generate_single_systems(catalog,base_config,rng)+generate_binary_systems(catalog,base_config,rng)
+    # Unique atmospheric seeds across the dataset.
+    for s,seed in zip(systems,rng.choice(2**32,len(systems),replace=False)):
+        s.config=replace(s.config,random_seed=int(seed))
     rng.shuffle(systems)
-
     return systems
-
-def generate_metadata(systems, catalog):
-    """Generate ground-truth metadata for all systems."""
-
-    stars = catalog.set_index("star_id")
-
-    records = []
-
-    for system in systems:
-
-        config = system.config
-
-        delta_v = None
-        flux_ratio_v = 0.0
-
-        if system.label == 1:
-
-            mag_a = float(
-                stars.loc[config.star_a_id, "V"]
-            )
-
-            mag_b = float(
-                stars.loc[config.star_b_id, "V"]
-            )
-
-            delta_v = mag_b - mag_a
-
-            flux_ratio_v = 10 ** (-0.4 * delta_v)
-
-        records.append({
-            "system_id": system.system_id,
-            "system_type": system.system_type,
-            "label": system.label,
-
-            "star_a_id": config.star_a_id,
-            "star_b_id": config.star_b_id,
-
-            "separation_arcsec": (
-                config.separation_arcsec
-                if system.label == 1 else None
-            ),
-
-            "separation_lod": (
-                config.separation_lod
-                if system.label == 1 else None
-            ),
-
-            "position_angle_deg": (
-                config.position_angle_deg
-                if system.label == 1 else None
-            ),
-
-            "delta_v": delta_v,
-            "flux_ratio_v": flux_ratio_v,
-
-            "seeing_arcsec": config.seeing_arcsec,
-            "random_seed": config.random_seed,
-            "flux_normalization": config.flux_normalization
-        })
-
-    return pd.DataFrame(records)
+def generate_metadata(systems,catalog):
+    stars=catalog.set_index('star_id'); rows=[]
+    for s in systems:
+        c=s.config; a,b=c.star_a_id,c.star_b_id
+        delta=float(stars.loc[b,'V']-stars.loc[a,'V']) if b else None
+        rows.append(dict(system_id=s.system_id,system_type=s.system_type,label=s.label,star_a_id=a,star_b_id=b,spectral_type_a=stars.loc[a,'spectral_type'],spectral_type_b=stars.loc[b,'spectral_type'] if b else None,separation_arcsec=c.separation_arcsec if b else None,separation_lod=c.separation_lod if b else None,position_angle_deg=c.position_angle_deg if b else None,delta_v=delta,flux_ratio_v=10**(-.4*delta) if b else 0.,flux_normalization='reference_v',turbulence_enabled=c.enable_turbulence,seeing_arcsec=c.seeing_arcsec,num_frames=c.num_frames if c.save_speckle else 0,frame_interval=c.frame_interval if c.save_speckle else None,random_seed=c.random_seed,dataset_seed=c.dataset_seed))
+    return pd.DataFrame(rows)
